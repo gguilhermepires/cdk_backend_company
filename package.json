@@ -1,0 +1,24 @@
+{
+  "name": "cdk_backend_company",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "jest",
+    "test:watch": "jest --watch",
+    "test:coverage": "jest --coverage",
+    "lint": "eslint . --ext .ts",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "aws-cdk-lib": "2.0.0",
+    "constructs": "10.0.0",
+    "cdk-library-shared": "file:../cdk-library-shared"
+  },
+  "devDependencies": {
+    "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@types/jest": "^29.0.0",
+    "aws-sdk-client-mock": "^2.0.0",
+    "jest": "^29.0.0",
+    "ts-jest": "^29.0.0",
+    "typescript": "^4.0.0"
+  }
+}

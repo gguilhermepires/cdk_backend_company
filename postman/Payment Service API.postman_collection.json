@@ -1,0 +1,298 @@
+{
+	"info": {
+		"_postman_id": "e4f08fd5-6dd7-436d-9ffa-9f9ac26c8cde",
+		"name": "Payment Service API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "11336390",
+		"_collection_link": "https://guilherme.postman.co/workspace/guilhermedev~6c2dec82-aa3f-43e9-9c36-f64a38b05cb4/collection/11336390-e4f08fd5-6dd7-436d-9ffa-9f9ac26c8cde?action=share&source=collection_link&creator=11336390"
+	},
+	"item": [
+		{
+			"name": "Bills",
+			"item": [
+				{
+					"name": "Get Bills (by userId, optional status)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{API_URL}}/payments/bills?userId={{userId}}&status={{billStatus}}",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								"bills"
+							],
+							"query": [
+								{ "key": "userId", "value": "{{userId}}", "disabled": false },
+								{ "key": "status", "value": "{{billStatus}}", "disabled": true }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Bill",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"title\": \"Monthly Fee\",\n  \"amount\": 100.50,\n  \"dueDate\": \"2025-08-31T23:59:59.000Z\",\n  \"status\": \"DUE\"\n}"
+						},
+						"url": {
+							"raw": "{{API_URL}}/payments/:userId/bills",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								":userId",
+								"bills"
+							],
+							"variable": [
+								{ "key": "userId", "value": "{{userId}}" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Bill by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{API_URL}}/payments/bills/:billId",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								"bills",
+								":billId"
+							],
+							"variable": [
+								{ "key": "billId", "value": "bill-id-here" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Bill",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"PAID\",\n  \"amount\": 120.00\n}"
+						},
+						"url": {
+							"raw": "{{API_URL}}/payments/bills/:billId",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								"bills",
+								":billId"
+							],
+							"variable": [
+								{ "key": "billId", "value": "bill-id-here" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Bill",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{API_URL}}/payments/bills/:billId",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								"bills",
+								":billId"
+							],
+							"variable": [
+								{ "key": "billId", "value": "bill-id-here" }
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Payments",
+			"item": [
+				{
+					"name": "Get Payments (by userId, optional status)",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{API_URL}}/payments?userId={{userId}}&status={{paymentStatus}}",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments"
+							],
+							"query": [
+								{ "key": "userId", "value": "{{userId}}", "disabled": false },
+								{ "key": "status", "value": "{{paymentStatus}}", "disabled": true }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Create Payment",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"amount\": 100.50,\n  \"method\": \"credit_card\",\n  \"status\": \"PENDING\",\n  \"paidAt\": \"2025-08-03T10:30:00.000Z\",\n  \"userId\": \"{{userId}}\"\n}"
+						},
+						"url": {
+							"raw": "{{API_URL}}/payments",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments"
+							],
+							"query": [
+								{ "key": "userId", "value": "{{userId}}" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Payment by ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{API_URL}}/payments/:paymentId?userId={{userId}}",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								":paymentId"
+							],
+							"query": [
+								{ "key": "userId", "value": "{{userId}}" }
+							],
+							"variable": [
+								{ "key": "paymentId", "value": "payment-id-here" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Payment",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"status\": \"REFUNDED\",\n  \"amount\": 95.00\n}"
+						},
+						"url": {
+							"raw": "{{API_URL}}/payments/:paymentId?userId={{userId}}",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								":paymentId"
+							],
+							"query": [
+								{ "key": "userId", "value": "{{userId}}" }
+							],
+							"variable": [
+								{ "key": "paymentId", "value": "payment-id-here" }
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Payment",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{API_URL}}/payments/:paymentId?userId={{userId}}",
+							"host": [
+								"{{API_URL}}"
+							],
+							"path": [
+								"payments",
+								":paymentId"
+							],
+							"query": [
+								{ "key": "userId", "value": "{{userId}}" }
+							],
+							"variable": [
+								{ "key": "paymentId", "value": "payment-id-here" }
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "API_URL",
+			"value": "https://jrjakwz2be.execute-api.us-east-1.amazonaws.com/api"
+		},
+		{
+			"key": "userId",
+			"value": "00000000-0000-0000-0000-000000000000"
+		},
+		{
+			"key": "billStatus",
+			"value": "DUE"
+		},
+		{
+			"key": "paymentStatus",
+			"value": "PENDING"
+		}
+	]
+}
