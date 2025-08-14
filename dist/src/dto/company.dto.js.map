@@ -1,0 +1,1 @@
+{"version":3,"file":"company.dto.js","sourceRoot":"","sources":["../../../src/dto/company.dto.ts"],"names":[],"mappings":"","sourcesContent":["import { Company } from '../models/company.schema';\n\nexport type CreateCompanyDto = Omit<Company, 'id'>;\nexport type UpdateCompanyDto = Partial<Company>;"]}

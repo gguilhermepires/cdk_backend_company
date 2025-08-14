@@ -9,16 +9,22 @@
     "build": "tsc"
   },
   "dependencies": {
-    "aws-cdk-lib": "2.0.0",
-    "constructs": "10.0.0",
-    "cdk-library-shared": "file:../cdk-library-shared"
+    "aws-cdk-lib": "^2.184.1",
+    "cdk-library-shared": "^1.0.18",
+    "constructs": "^10.4.2",
+    "zod": "^3.23.8",
+    "uuid": "^9.0.0"
   },
   "devDependencies": {
+    "@aws-sdk/client-dynamodb": "^3.0.0",
     "@aws-sdk/lib-dynamodb": "^3.0.0",
+    "@types/aws-lambda": "^8.10.133",
     "@types/jest": "^29.0.0",
+    "@types/node": "^20.17.30",
+    "@types/uuid": "^9.0.0",
     "aws-sdk-client-mock": "^2.0.0",
     "jest": "^29.0.0",
     "ts-jest": "^29.0.0",
-    "typescript": "^4.0.0"
+    "typescript": "~5.6.3"
   }
 }

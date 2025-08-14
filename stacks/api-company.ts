@@ -38,13 +38,10 @@ function createLambdas(scope: Construct) {
 function createEndpoints(scope: Construct, mainApi: apigateway.IRestApi, lambdas: {
   companyCrudLambdas: CompanyCrudLambdas;
 }, allAuthenticatedOptions: apigateway.MethodOptions) {
-  // Create the companies resource and add CORS
-  const companiesResource = mainApi.root.getResource("companies") ?? mainApi.root.addResource("companies");
-  CorsPresets.fullCrud(companiesResource);
-
+ 
   // Construct-based API composition
   new CompanyApi(scope, "CompanyApi", {
-    parentResource: companiesResource,
+    parentResource: mainApi.root,
     lambdas: lambdas.companyCrudLambdas,
     authenticatedOptions: allAuthenticatedOptions,
   });

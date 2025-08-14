@@ -4,7 +4,7 @@ import * as apigateway from "aws-cdk-lib/aws-apigateway";
  * CORS Configuration Constants
  */
 export const CORS_ALLOW_ORIGINS = apigateway.Cors.ALL_ORIGINS;
-export const CORS_ALLOW_All_HEADERS = ["*"];
+export const CORS_ALLOW_All_HEADERS = ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"];
 export const CORS_ALLOW_METHODS = {
   // Common method combinations
   GET_POST: ["GET", "POST", "OPTIONS"],

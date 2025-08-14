@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import * as cdk from 'aws-cdk-lib';
-import { ApiPaymentStack } from '../stacks/api-payment';
+import { ApiCompanyStack } from '../stacks/api-company';
 
 const app = new cdk.App();
-new ApiPaymentStack(app, 'ApiPaymentStack', {
+new ApiCompanyStack(app, 'ApiCompanyStack', {
   env: {
     account: process.env.CDK_DEFAULT_ACCOUNT,
     region: process.env.AWS_REGION,

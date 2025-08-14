@@ -14,6 +14,8 @@ export class CompanyCrudLambdas extends Construct {
   public readonly updateCompanyLambda: LambdaFunction;
   public readonly deleteCompanyLambda: LambdaFunction;
   public readonly getCompaniesLambda: LambdaFunction;
+  public readonly getUserCompaniesLambda: LambdaFunction;
+  public readonly companyAuthLambda: LambdaFunction;
 
   constructor(scope: Construct, id: string, props: CompanyCrudLambdasProps) {
     super(scope, id);
@@ -45,6 +47,10 @@ export class CompanyCrudLambdas extends Construct {
       path: path.join(__dirname, "../functions/get-companies.ts"),
     });
 
+    this.getUserCompaniesLambda = CreateLambda(this, "GetUserCompaniesLambda", {
+      path: path.join(__dirname, "../functions/get-user-companies.ts"),
+    });
+
     // Propagate IAM policies to all functions
     for (const statement of props.policyStatements) {
       this.createCompanyLambda.addToRolePolicy(statement);
@@ -52,6 +58,7 @@ export class CompanyCrudLambdas extends Construct {
       this.updateCompanyLambda.addToRolePolicy(statement);
       this.deleteCompanyLambda.addToRolePolicy(statement);
       this.getCompaniesLambda.addToRolePolicy(statement);
+      this.getUserCompaniesLambda.addToRolePolicy(statement);
     }
   }
 }

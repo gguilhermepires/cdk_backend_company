@@ -28,9 +28,7 @@ export class CompanyApi extends Construct {
     } = props;
 
     // /companies
-    this.companiesResource = 
-      parentResource.getResource("companies") ?? 
-      parentResource.addResource("companies");
+    this.companiesResource = parentResource.addResource("companies")
     
     // Add CORS for all company endpoints
     CorsPresets.fullCrud(this.companiesResource);
@@ -49,8 +47,19 @@ export class CompanyApi extends Construct {
       authenticatedOptions
     );
 
+    // /user resource for user-specific endpoints
+    const userResource = this.companiesResource.getResource("user") ?? this.companiesResource.addResource("user");
+    CorsPresets.fullCrud(userResource);
+    // /user/companies - Get companies that the current user belongs to
+    userResource.addMethod(
+      "GET",
+      new apigateway.LambdaIntegration(lambdas.getUserCompaniesLambda),
+      authenticatedOptions
+    );
+
     // /companies/{companyId}
     const companyIdResource = this.companiesResource.addResource("{companyId}");
+    CorsPresets.fullCrud(companyIdResource);
 
     // GET /companies/{companyId}
     companyIdResource.addMethod(

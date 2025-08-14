@@ -1,23 +1,22 @@
 import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, DeleteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
 import { Company } from '../models/company.schema';
 import { CreateCompanyDto, UpdateCompanyDto } from '../dto/company.dto';
-import { Injectable } from '@nestjs/common';
 import { v4 as uuidv4 } from 'uuid';
-
-@Injectable()
+import { DEFAULT_DB_TABLE } from 'cdk-library-shared';
 export class CompanyRepository {
   constructor(private readonly dynamoDb: DynamoDBDocumentClient) {}
 
   async create(createCompanyDto: CreateCompanyDto): Promise<Company> {
-    const company = {
+    const company: Company = {
       id: uuidv4(),
       ...createCompanyDto,
-      createdAt: new Date().toISOString(),
+      status: createCompanyDto.status || 'ACTIVE',
+      createdAt: createCompanyDto.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
 
     await this.dynamoDb.send(new PutCommand({
-      TableName: process.env.COMPANIES_TABLE!,
+      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
       Item: company,
       ConditionExpression: 'attribute_not_exists(id)'
     }));
@@ -45,7 +44,7 @@ export class CompanyRepository {
     }
 
     const result = await this.dynamoDb.send(new ScanCommand({
-      TableName: process.env.COMPANIES_TABLE!,
+      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
       FilterExpression: filterExpressions.join(' AND '),
       ExpressionAttributeValues: expressionValues,
       Limit: options?.limit,
@@ -57,7 +56,7 @@ export class CompanyRepository {
 
   async findOne(id: string): Promise<Company | null> {
     const result = await this.dynamoDb.send(new GetCommand({
-      TableName: process.env.COMPANIES_TABLE!,
+      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
       Key: { id }
     }));
     return result.Item as Company ?? null;
@@ -65,7 +64,7 @@ export class CompanyRepository {
 
   async update(id: string, updateCompanyDto: UpdateCompanyDto): Promise<Company> {
     const result = await this.dynamoDb.send(new UpdateCommand({
-      TableName: process.env.COMPANIES_TABLE!,
+      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
       Key: { id },
       UpdateExpression: 'set #name = :name, #address = :address, #phone = :phone, #updatedAt = :updatedAt',
       ExpressionAttributeNames: {
@@ -87,7 +86,7 @@ export class CompanyRepository {
 
   async remove(id: string): Promise<Company> {
     const result = await this.dynamoDb.send(new UpdateCommand({
-      TableName: process.env.COMPANIES_TABLE!,
+      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
       Key: { id },
       UpdateExpression: 'set #deletedAt = :deletedAt, #status = :status',
       ExpressionAttributeNames: {
