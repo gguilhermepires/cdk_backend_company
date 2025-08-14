@@ -10,10 +10,10 @@
   },
   "dependencies": {
     "aws-cdk-lib": "^2.184.1",
-    "cdk-library-shared": "^1.0.18",
+    "cdk-library-shared": "file:../cdk_library_shared",
     "constructs": "^10.4.2",
-    "zod": "^3.23.8",
-    "uuid": "^9.0.0"
+    "uuid": "^9.0.0",
+    "zod": "^3.23.8"
   },
   "devDependencies": {
     "@aws-sdk/client-dynamodb": "^3.0.0",
