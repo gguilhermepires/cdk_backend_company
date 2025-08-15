@@ -1,4 +1,4 @@
-import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, DeleteCommand, ScanCommand } from '@aws-sdk/lib-dynamodb';
+import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, DeleteCommand, ScanCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
 import { Company } from '../models/company.schema';
 import { CreateCompanyDto, UpdateCompanyDto } from '../dto/company.dto';
 import { v4 as uuidv4 } from 'uuid';
@@ -100,5 +100,23 @@ export class CompanyRepository {
       ReturnValues: 'ALL_NEW'
     }));
     return result.Attributes as Company;
+  }
+
+  async findByUserId(userId: string): Promise<Array<{ companyId: string; role: string; status: string; joinedAt: string }>> {
+    const result = await this.dynamoDb.send(new QueryCommand({
+      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: {
+        ':pk': `USER#${userId}`,
+        ':sk': 'COMPANY#'
+      }
+    }));
+    
+    return (result.Items || []).map(item => ({
+      companyId: item.SK.replace('COMPANY#', ''),
+      role: item.role,
+      status: item.status,
+      joinedAt: item.joinedAt
+    }));
   }
 }

@@ -41,4 +41,26 @@ export class CompanyService {
       deletedAt: new Date().toISOString()
     });
   }
+
+  async getUserCompanies(userId: string): Promise<Array<Company & { role: string; joinedAt: string }>> {
+    const userCompanyRelations = await this.repository.findByUserId(userId);
+    
+    const companies = await Promise.all(
+      userCompanyRelations
+        .filter(relation => relation.status === 'ACTIVE')
+        .map(async (relation) => {
+          const company = await this.repository.findOne(relation.companyId);
+          if (company && company.status === 'ACTIVE') {
+            return {
+              ...company,
+              role: relation.role,
+              joinedAt: relation.joinedAt
+            };
+          }
+          return null;
+        })
+    );
+    
+    return companies.filter(company => company !== null) as Array<Company & { role: string; joinedAt: string }>;
+  }
 }

@@ -12,8 +12,8 @@ importers:
         specifier: ^2.184.1
         version: 2.210.0(constructs@10.4.2)
       cdk-library-shared:
-        specifier: ^1.0.19
-        version: 1.0.19(aws-cdk-lib@2.210.0(constructs@10.4.2))(constructs@10.4.2)
+        specifier: file:../cdk_library_shared
+        version: file:../cdk_library_shared(aws-cdk-lib@2.210.0(constructs@10.4.2))(constructs@10.4.2)
       constructs:
         specifier: ^10.4.2
         version: 10.4.2
@@ -862,8 +862,8 @@ packages:
   caniuse-lite@1.0.30001704:
     resolution: {integrity: sha512-+L2IgBbV6gXB4ETf0keSvLr7JUrRVbIaB/lrQ1+z8mRcQiisG5k+lG6O4n6Y5q6f5EuNfaYXKgymucphlEXQew==}
 
-  cdk-library-shared@1.0.19:
-    resolution: {integrity: sha512-vLdNNqFu9v0uM3nEHDoo0Zo7+OHhbj5Ob+jdn7LVXaa7FIxhaHfR13WcdhIRfzMvoYuCLBuSGzB0RvBdgPqxbA==}
+  cdk-library-shared@file:../cdk_library_shared:
+    resolution: {directory: ../cdk_library_shared, type: directory}
     peerDependencies:
       aws-cdk-lib: ^2.0.0
       constructs: ^10.0.0
@@ -3009,7 +3009,7 @@ snapshots:
 
   caniuse-lite@1.0.30001704: {}
 
-  cdk-library-shared@1.0.19(aws-cdk-lib@2.210.0(constructs@10.4.2))(constructs@10.4.2):
+  cdk-library-shared@file:../cdk_library_shared(aws-cdk-lib@2.210.0(constructs@10.4.2))(constructs@10.4.2):
     dependencies:
       aws-cdk-lib: 2.210.0(constructs@10.4.2)
       aws-jwt-verify: 5.1.0
