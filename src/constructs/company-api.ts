@@ -54,7 +54,9 @@ export class CompanyApi extends Construct {
     userResource.addMethod(
       "GET",
       new apigateway.LambdaIntegration(lambdas.getUserCompaniesLambda),
-      authenticatedOptions
+      authenticatedOptions,
+      
+
     );
 
     // /companies/{companyId}

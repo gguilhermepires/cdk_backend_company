@@ -49,6 +49,7 @@ export class CompanyCrudLambdas extends Construct {
 
     this.getUserCompaniesLambda = CreateLambda(this, "GetUserCompaniesLambda", {
       path: path.join(__dirname, "../functions/get-user-companies.ts"),
+      memorySize: 256
     });
 
     // Propagate IAM policies to all functions

@@ -1,24 +1,36 @@
-import { DynamoDBDocumentClient, GetCommand, PutCommand, UpdateCommand, DeleteCommand, ScanCommand, QueryCommand } from '@aws-sdk/lib-dynamodb';
+import { GetItemCommand, PutItemCommand, UpdateItemCommand, ScanCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
+import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { Company } from '../models/company.schema';
 import { CreateCompanyDto, UpdateCompanyDto } from '../dto/company.dto';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_DB_TABLE } from 'cdk-library-shared';
-export class CompanyRepository {
-  constructor(private readonly dynamoDb: DynamoDBDocumentClient) {}
+import { BaseTable } from './base-table';
+export class CompanyRepository extends BaseTable<Company> {
+  
+  constructor(){
+    super(DEFAULT_DB_TABLE);
+  }
 
-  async create(createCompanyDto: CreateCompanyDto): Promise<Company> {
+  async createCompany(createCompanyDto: CreateCompanyDto): Promise<Company> {
+    const companyId = uuidv4();
     const company: Company = {
-      id: uuidv4(),
+      id: companyId,
       ...createCompanyDto,
       status: createCompanyDto.status || 'ACTIVE',
       createdAt: createCompanyDto.createdAt || new Date().toISOString(),
       updatedAt: new Date().toISOString()
     };
 
-    await this.dynamoDb.send(new PutCommand({
+    const item = {
+      PK: `COMPANY#${companyId}`,
+      SK: `COMPANY#${companyId}`,
+      ...company
+    };
+
+    await this.client.send(new PutItemCommand({
       TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
-      Item: company,
-      ConditionExpression: 'attribute_not_exists(id)'
+      Item: marshall(item, { removeUndefinedValues: true }),
+      ConditionExpression: 'attribute_not_exists(PK)'
     }));
 
     return company;
@@ -31,6 +43,11 @@ export class CompanyRepository {
   }): Promise<Company[]> {
     const filterExpressions: string[] = [];
     const expressionValues: Record<string, any> = {};
+    const expressionNames: Record<string, string> = {};
+    
+    // Filter for companies in single-table design
+    filterExpressions.push('begins_with(PK, :company_prefix)');
+    expressionValues[':company_prefix'] = 'COMPANY#';
     
     // Add soft delete filter by default
     filterExpressions.push('attribute_not_exists(deletedAt)');
@@ -40,32 +57,51 @@ export class CompanyRepository {
       Object.entries(options.filter).forEach(([key, value]) => {
         filterExpressions.push(`#${key} = :${key}`);
         expressionValues[`:${key}`] = value;
+        expressionNames[`#${key}`] = key;
       });
     }
 
-    const result = await this.dynamoDb.send(new ScanCommand({
+    const scanParams: any = {
       TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
       FilterExpression: filterExpressions.join(' AND '),
-      ExpressionAttributeValues: expressionValues,
-      Limit: options?.limit,
-      ExclusiveStartKey: options?.offset ? { id: options.offset } : undefined
-    }));
+      ExpressionAttributeValues: marshall(expressionValues),
+      Limit: options?.limit
+    };
+
+    if (Object.keys(expressionNames).length > 0) {
+      scanParams.ExpressionAttributeNames = expressionNames;
+    }
+
+    if (options?.offset) {
+      scanParams.ExclusiveStartKey = marshall({ 
+        PK: `COMPANY#${options.offset}`, 
+        SK: `COMPANY#${options.offset}` 
+      });
+    }
+
+    const result = await this.client.send(new ScanCommand(scanParams));
     
-    return result.Items as Company[];
+    return (result.Items || []).map(item => unmarshall(item)) as Company[];
   }
 
   async findOne(id: string): Promise<Company | null> {
-    const result = await this.dynamoDb.send(new GetCommand({
+    const result = await this.client.send(new GetItemCommand({
       TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
-      Key: { id }
+      Key: marshall({ 
+        PK: `COMPANY#${id}`, 
+        SK: `COMPANY#${id}` 
+      })
     }));
-    return result.Item as Company ?? null;
+    return result.Item ? unmarshall(result.Item) as Company : null;
   }
 
-  async update(id: string, updateCompanyDto: UpdateCompanyDto): Promise<Company> {
-    const result = await this.dynamoDb.send(new UpdateCommand({
+  async updateCompany(id: string, updateCompanyDto: UpdateCompanyDto): Promise<Company> {
+    const result = await this.client.send(new UpdateItemCommand({
       TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
-      Key: { id },
+      Key: marshall({ 
+        PK: `COMPANY#${id}`, 
+        SK: `COMPANY#${id}` 
+      }),
       UpdateExpression: 'set #name = :name, #address = :address, #phone = :phone, #updatedAt = :updatedAt',
       ExpressionAttributeNames: {
         '#name': 'name',
@@ -73,50 +109,84 @@ export class CompanyRepository {
         '#phone': 'phone',
         '#updatedAt': 'updatedAt'
       },
-      ExpressionAttributeValues: {
+      ExpressionAttributeValues: marshall({
         ':name': updateCompanyDto.name,
         ':address': updateCompanyDto.address,
         ':phone': updateCompanyDto.phone,
         ':updatedAt': new Date().toISOString()
-      },
+      }),
       ReturnValues: 'ALL_NEW'
     }));
-    return result.Attributes as Company;
+    return result.Attributes ? unmarshall(result.Attributes) as Company : {} as Company;
   }
 
   async remove(id: string): Promise<Company> {
-    const result = await this.dynamoDb.send(new UpdateCommand({
+    const result = await this.client.send(new UpdateItemCommand({
       TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
-      Key: { id },
+      Key: marshall({ 
+        PK: `COMPANY#${id}`, 
+        SK: `COMPANY#${id}` 
+      }),
       UpdateExpression: 'set #deletedAt = :deletedAt, #status = :status',
       ExpressionAttributeNames: {
         '#deletedAt': 'deletedAt',
         '#status': 'status'
       },
-      ExpressionAttributeValues: {
+      ExpressionAttributeValues: marshall({
         ':deletedAt': new Date().toISOString(),
         ':status': 'DELETED'
-      },
+      }),
       ReturnValues: 'ALL_NEW'
     }));
-    return result.Attributes as Company;
+    return result.Attributes ? unmarshall(result.Attributes) as Company : {} as Company;
   }
 
   async findByUserId(userId: string): Promise<Array<{ companyId: string; role: string; status: string; joinedAt: string }>> {
-    const result = await this.dynamoDb.send(new QueryCommand({
-      TableName: process.env.COMPANIES_TABLE || DEFAULT_DB_TABLE,
+    console.log("table"+DEFAULT_DB_TABLE);
+    
+    const result = await this.client.send(new QueryCommand({
+      TableName: DEFAULT_DB_TABLE,
       KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
-      ExpressionAttributeValues: {
+      ExpressionAttributeValues: marshall({
         ':pk': `USER#${userId}`,
         ':sk': 'COMPANY#'
-      }
+      })
     }));
     
-    return (result.Items || []).map(item => ({
-      companyId: item.SK.replace('COMPANY#', ''),
-      role: item.role,
-      status: item.status,
-      joinedAt: item.joinedAt
-    }));
+    return (result.Items || []).map(item => {
+      const unmarshalledItem = unmarshall(item);
+      return {
+        companyId: unmarshalledItem.SK.replace('COMPANY#', ''),
+        role: unmarshalledItem.role,
+        status: unmarshalledItem.status,
+        joinedAt: unmarshalledItem.joinedAt
+      };
+    });
+  }
+
+  async findManyByIds(ids: string[]): Promise<Company[]> {
+    if (ids.length === 0) return [];
+    
+    // Process in smaller batches to avoid memory issues
+    const batchSize = 5;
+    const companies: Company[] = [];
+    
+    for (let i = 0; i < ids.length; i += batchSize) {
+      const batch = ids.slice(i, i + batchSize);
+      const batchResults = await Promise.all(
+        batch.map(async id => {
+          try {
+            return await this.findOne(id);
+          } catch (error) {
+            console.error(`Error fetching company ${id}:`, error);
+            return null;
+          }
+        })
+      );
+      
+      companies.push(...batchResults.filter(company => company !== null) as Company[]);
+    }
+    
+    return companies;
   }
 }

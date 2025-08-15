@@ -5,9 +5,7 @@ import { createDynamoDbClient } from '../utils/dynamodb';
 import { UpdateCompanySchema } from '../models/company.schema';
 import { successResponse, badRequestResponse, errorResponse } from '../utils/response';
 
-const dynamoDb = createDynamoDbClient();
-const repository = new CompanyRepository(dynamoDb);
-const companyService = new CompanyService(repository);
+const companyService = new CompanyService();
 
 export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
   try {
