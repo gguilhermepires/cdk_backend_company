@@ -1,12 +1,14 @@
 {
   "name": "cdk_backend_company",
   "version": "1.0.0",
+  "packageManager": "npm@10.0.0",
   "scripts": {
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
     "lint": "eslint . --ext .ts",
-    "build": "tsc"
+    "build": "tsc",
+    "release": "turbo build && cdk deploy --profile dev --all"
   },
   "dependencies": {
     "aws-cdk-lib": "^2.184.1",
