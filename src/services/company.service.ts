@@ -17,6 +17,18 @@ export class CompanyService {
     });
   }
 
+  /**
+   * Creates a company and automatically assigns the creating user as ADMIN
+   */
+  async createWithOwner(companyData: Omit<Company, 'id'>, userId: string): Promise<Company> {
+    return this.companyRepository.createCompanyWithOwner({
+      ...companyData,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+      status: 'ACTIVE'
+    }, userId);
+  }
+
   async findAll(pagination?: { limit: number, offset: number }): Promise<Company[]> {
     return this.companyRepository.findAll({
       ...pagination,

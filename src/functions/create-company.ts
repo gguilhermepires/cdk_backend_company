@@ -2,7 +2,7 @@ import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
 import { CompanyService } from '../services/company.service';
 import { CompanySchema } from '../models/company.schema';
 import { createdResponse, badRequestResponse, errorResponse } from '../utils/response';
-import { CompanyRepository } from '../repository/company.repository';
+import { extractUserIdFromHeaderSecure } from '../utils/jwt';
 
 const companyService = new CompanyService();
 
@@ -12,6 +12,13 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
       return badRequestResponse('Request body is required');
     }
 
+    // Extract user ID from Authorization header with secure JWT verification
+    const authResult = extractUserIdFromHeaderSecure(event.headers.Authorization || event.headers.authorization);
+    if (!authResult.userId) {
+      return errorResponse(authResult.error || 'Authentication failed', authResult.statusCode);
+    }
+    const userId = authResult.userId;
+
     let requestBody;
     try {
       requestBody = JSON.parse(event.body);
@@ -20,7 +27,9 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
     }
 
     const parsedCompany = CompanySchema.parse(requestBody);
-    const newCompany = await companyService.create(parsedCompany);
+    
+    // Create company with automatic owner assignment
+    const newCompany = await companyService.createWithOwner(parsedCompany, userId);
 
     return createdResponse(newCompany);
   } catch (error) {

@@ -51,6 +51,17 @@ export class ApiCompanyStack extends Stack {
   constructor(scope: Construct, id: string, props?: ApiCompanyStackProps) {
     super(scope, id, props);
 
+    // Get JWT secret from context or environment
+    const jwtSecret = this.node.tryGetContext('jwtSecret') || process.env.JWT_SECRET;
+    if (!jwtSecret && process.env.NODE_ENV === 'production') {
+      throw new Error('JWT_SECRET must be provided for production deployment');
+    }
+
+    // Set environment variables for Lambda functions
+    if (jwtSecret) {
+      process.env.JWT_SECRET = jwtSecret;
+    }
+
     const mainApiId = Fn.importValue("mainApiId");
     const mainApiRootResourceId = Fn.importValue("mainApiRootResourceId");
 

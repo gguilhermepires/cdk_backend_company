@@ -1,12 +1,15 @@
 import { APIGatewayProxyEvent, APIGatewayProxyResult } from 'aws-lambda';
+import middy from '@middy/core';
+import cors from '@middy/http-cors';
 import { CompanyService } from '../services/company.service';
 import { CompanyRepository } from '../repository/company.repository';
 import { createDynamoDbClient } from '../utils/dynamodb';
 import { successResponse, badRequestResponse, notFoundResponse, errorResponse } from '../utils/response';
+import { rbacMiddleware } from '../middleware/rbac.middleware';
 
 const companyService = new CompanyService();
 
-export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
+const deleteCompanyHandler = async (event: APIGatewayProxyEvent): Promise<APIGatewayProxyResult> => {
   try {
     const companyId = event.pathParameters?.companyId;
     if (!companyId) {
@@ -27,3 +30,7 @@ export const handler = async (event: APIGatewayProxyEvent): Promise<APIGatewayPr
     return errorResponse('Failed to delete company');
   }
 };
+
+export const handler = middy(deleteCompanyHandler)
+  .use(cors())
+  .use(rbacMiddleware({ permission: 'COMPANY_DELETE' }));

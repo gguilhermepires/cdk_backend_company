@@ -83,5 +83,62 @@ export class CompanyApi extends Construct {
       new apigateway.LambdaIntegration(lambdas.deleteCompanyLambda),
       authenticatedOptions
     );
+
+    // RBAC Member Management Endpoints
+
+    // /companies/{companyId}/members
+    const membersResource = companyIdResource.addResource("members");
+    CorsPresets.fullCrud(membersResource);
+
+    // GET /companies/{companyId}/members
+    membersResource.addMethod(
+      "GET",
+      new apigateway.LambdaIntegration(lambdas.getCompanyMembersLambda),
+      authenticatedOptions
+    );
+
+    // POST /companies/{companyId}/members (manage member: add/update/remove)
+    membersResource.addMethod(
+      "POST",
+      new apigateway.LambdaIntegration(lambdas.manageMemberLambda),
+      authenticatedOptions
+    );
+
+    // /companies/{companyId}/invite
+    const inviteResource = companyIdResource.addResource("invite");
+    CorsPresets.fullCrud(inviteResource);
+
+    // POST /companies/{companyId}/invite (invite member)
+    inviteResource.addMethod(
+      "POST",
+      new apigateway.LambdaIntegration(lambdas.inviteMemberLambda),
+      authenticatedOptions
+    );
+
+    // /companies/{companyId}/transfer-ownership
+    const transferOwnershipResource = companyIdResource.addResource("transfer-ownership");
+    CorsPresets.fullCrud(transferOwnershipResource);
+
+    // POST /companies/{companyId}/transfer-ownership
+    transferOwnershipResource.addMethod(
+      "POST",
+      new apigateway.LambdaIntegration(lambdas.transferOwnershipLambda),
+      authenticatedOptions
+    );
+
+    // Global invitation acceptance endpoint (not company-specific)
+    // /invitations/accept
+    const invitationsResource = this.companiesResource.addResource("invitations");
+    CorsPresets.fullCrud(invitationsResource);
+
+    const acceptResource = invitationsResource.addResource("accept");
+    CorsPresets.fullCrud(acceptResource);
+
+    // POST /companies/invitations/accept
+    acceptResource.addMethod(
+      "POST",
+      new apigateway.LambdaIntegration(lambdas.acceptInvitationLambda),
+      authenticatedOptions
+    );
   }
 }

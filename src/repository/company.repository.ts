@@ -1,7 +1,8 @@
-import { GetItemCommand, PutItemCommand, UpdateItemCommand, ScanCommand, QueryCommand } from '@aws-sdk/client-dynamodb';
+import { GetItemCommand, PutItemCommand, UpdateItemCommand, ScanCommand, QueryCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 import { marshall, unmarshall } from '@aws-sdk/util-dynamodb';
 import { Company } from '../models/company.schema';
 import { CreateCompanyDto, UpdateCompanyDto } from '../dto/company.dto';
+import { CreateUserCompanyAssociationDto } from '../models/user-company.schema';
 import { v4 as uuidv4 } from 'uuid';
 import { DEFAULT_DB_TABLE } from 'cdk-library-shared';
 import { BaseTable } from './base-table';
@@ -34,6 +35,137 @@ export class CompanyRepository extends BaseTable<Company> {
     }));
 
     return company;
+  }
+
+  /**
+   * Creates a company and automatically assigns the creating user as ADMIN
+   */
+  async createCompanyWithOwner(createCompanyDto: CreateCompanyDto, userId: string): Promise<Company> {
+    const companyId = uuidv4();
+    const now = new Date().toISOString();
+    
+    const company: Company = {
+      id: companyId,
+      ...createCompanyDto,
+      status: createCompanyDto.status || 'ACTIVE',
+      createdAt: createCompanyDto.createdAt || now,
+      updatedAt: now
+    };
+
+    // Prepare company item
+    const companyItem = {
+      PK: `COMPANY#${companyId}`,
+      SK: `COMPANY#${companyId}`,
+      ...company
+    };
+
+    // Prepare company-user association (PK: COMPANY#{companyId}, SK: USER#{userId})
+    const companyUserAssociation = {
+      PK: `COMPANY#${companyId}`,
+      SK: `USER#${userId}`,
+      userId: userId,
+      companyId: companyId,
+      role: 'OWNER',
+      status: 'ACTIVE',
+      joinedAt: now,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // Prepare user-company membership (PK: USER#{userId}, SK: COMPANY#{companyId})
+    const userCompanyMembership = {
+      PK: `USER#${userId}`,
+      SK: `COMPANY#${companyId}`,
+      userId: userId,
+      companyId: companyId,
+      role: 'OWNER',
+      status: 'ACTIVE',
+      joinedAt: now,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // Use transaction to ensure all items are created atomically
+    await this.client.send(new TransactWriteItemsCommand({
+      TransactItems: [
+        {
+          Put: {
+            TableName: DEFAULT_DB_TABLE,
+            Item: marshall(companyItem, { removeUndefinedValues: true }),
+            ConditionExpression: 'attribute_not_exists(PK)'
+          }
+        },
+        {
+          Put: {
+            TableName: DEFAULT_DB_TABLE,
+            Item: marshall(companyUserAssociation, { removeUndefinedValues: true }),
+            ConditionExpression: 'attribute_not_exists(PK)'
+          }
+        },
+        {
+          Put: {
+            TableName: DEFAULT_DB_TABLE,
+            Item: marshall(userCompanyMembership, { removeUndefinedValues: true }),
+            ConditionExpression: 'attribute_not_exists(PK)'
+          }
+        }
+      ]
+    }));
+
+    return company;
+  }
+
+  /**
+   * Creates a user-company association
+   */
+  async createUserCompanyAssociation(association: CreateUserCompanyAssociationDto): Promise<void> {
+    const now = new Date().toISOString();
+    
+    // Create company-user association (PK: COMPANY#{companyId}, SK: USER#{userId})
+    const companyUserAssociation = {
+      PK: `COMPANY#${association.companyId}`,
+      SK: `USER#${association.userId}`,
+      userId: association.userId,
+      companyId: association.companyId,
+      role: association.role || 'ADMIN',
+      status: association.status || 'ACTIVE',
+      joinedAt: now,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // Create user-company membership (PK: USER#{userId}, SK: COMPANY#{companyId})
+    const userCompanyMembership = {
+      PK: `USER#${association.userId}`,
+      SK: `COMPANY#${association.companyId}`,
+      userId: association.userId,
+      companyId: association.companyId,
+      role: association.role || 'ADMIN',
+      status: association.status || 'ACTIVE',
+      joinedAt: now,
+      createdAt: now,
+      updatedAt: now
+    };
+
+    // Use transaction to ensure both records are created atomically
+    await this.client.send(new TransactWriteItemsCommand({
+      TransactItems: [
+        {
+          Put: {
+            TableName: DEFAULT_DB_TABLE,
+            Item: marshall(companyUserAssociation, { removeUndefinedValues: true }),
+            ConditionExpression: 'attribute_not_exists(PK)'
+          }
+        },
+        {
+          Put: {
+            TableName: DEFAULT_DB_TABLE,
+            Item: marshall(userCompanyMembership, { removeUndefinedValues: true }),
+            ConditionExpression: 'attribute_not_exists(PK)'
+          }
+        }
+      ]
+    }));
   }
 
   async findAll(options?: {
@@ -188,5 +320,300 @@ export class CompanyRepository extends BaseTable<Company> {
     }
     
     return companies;
+  }
+
+  /**
+   * Get all members of a company
+   */
+  async getCompanyMembers(companyId: string): Promise<Array<{
+    userId: string;
+    role: string;
+    status: string;
+    joinedAt: string;
+  }>> {
+    const result = await this.client.send(new QueryCommand({
+      TableName: DEFAULT_DB_TABLE,
+      KeyConditionExpression: 'PK = :pk AND begins_with(SK, :sk)',
+      ExpressionAttributeValues: marshall({
+        ':pk': `COMPANY#${companyId}`,
+        ':sk': 'USER#'
+      })
+    }));
+    
+    return (result.Items || []).map(item => {
+      const unmarshalledItem = unmarshall(item);
+      return {
+        userId: unmarshalledItem.SK.replace('USER#', ''),
+        role: unmarshalledItem.role,
+        status: unmarshalledItem.status,
+        joinedAt: unmarshalledItem.joinedAt
+      };
+    });
+  }
+
+  /**
+   * Update user role in company
+   */
+  async updateUserRole(userId: string, companyId: string, newRole: string): Promise<void> {
+    const now = new Date().toISOString();
+
+    // Update both directions of the relationship atomically
+    await this.client.send(new TransactWriteItemsCommand({
+      TransactItems: [
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `COMPANY#${companyId}`,
+              SK: `USER#${userId}`
+            }),
+            UpdateExpression: 'SET #role = :role, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#role': 'role',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':role': newRole,
+              ':updatedAt': now
+            }),
+            ConditionExpression: 'attribute_exists(PK)'
+          }
+        },
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `USER#${userId}`,
+              SK: `COMPANY#${companyId}`
+            }),
+            UpdateExpression: 'SET #role = :role, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#role': 'role',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':role': newRole,
+              ':updatedAt': now
+            }),
+            ConditionExpression: 'attribute_exists(PK)'
+          }
+        }
+      ]
+    }));
+  }
+
+  /**
+   * Remove user from company
+   */
+  async removeUserFromCompany(userId: string, companyId: string): Promise<void> {
+    const now = new Date().toISOString();
+
+    // Soft delete both directions of the relationship
+    await this.client.send(new TransactWriteItemsCommand({
+      TransactItems: [
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `COMPANY#${companyId}`,
+              SK: `USER#${userId}`
+            }),
+            UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#status': 'status',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':status': 'DELETED',
+              ':updatedAt': now
+            }),
+            ConditionExpression: 'attribute_exists(PK)'
+          }
+        },
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `USER#${userId}`,
+              SK: `COMPANY#${companyId}`
+            }),
+            UpdateExpression: 'SET #status = :status, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#status': 'status',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':status': 'DELETED',
+              ':updatedAt': now
+            }),
+            ConditionExpression: 'attribute_exists(PK)'
+          }
+        }
+      ]
+    }));
+  }
+
+  /**
+   * Transfer company ownership
+   */
+  async transferOwnership(companyId: string, currentOwnerId: string, newOwnerId: string): Promise<void> {
+    const now = new Date().toISOString();
+
+    // Atomic transaction to demote current owner to ADMIN and promote new owner
+    await this.client.send(new TransactWriteItemsCommand({
+      TransactItems: [
+        // Update current owner to ADMIN in both directions
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `COMPANY#${companyId}`,
+              SK: `USER#${currentOwnerId}`
+            }),
+            UpdateExpression: 'SET #role = :adminRole, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#role': 'role',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':adminRole': 'ADMIN',
+              ':updatedAt': now
+            }),
+            ConditionExpression: 'attribute_exists(PK) AND #role = :ownerRole',
+            ExpressionAttributeNames: {
+              '#role': 'role'
+            },
+            ExpressionAttributeValues: marshall({
+              ':ownerRole': 'OWNER',
+              ':adminRole': 'ADMIN',
+              ':updatedAt': now
+            })
+          }
+        },
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `USER#${currentOwnerId}`,
+              SK: `COMPANY#${companyId}`
+            }),
+            UpdateExpression: 'SET #role = :adminRole, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#role': 'role',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':adminRole': 'ADMIN',
+              ':updatedAt': now
+            })
+          }
+        },
+        // Update new owner to OWNER in both directions
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `COMPANY#${companyId}`,
+              SK: `USER#${newOwnerId}`
+            }),
+            UpdateExpression: 'SET #role = :ownerRole, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#role': 'role',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':ownerRole': 'OWNER',
+              ':updatedAt': now
+            }),
+            ConditionExpression: 'attribute_exists(PK)'
+          }
+        },
+        {
+          Update: {
+            TableName: DEFAULT_DB_TABLE,
+            Key: marshall({
+              PK: `USER#${newOwnerId}`,
+              SK: `COMPANY#${companyId}`
+            }),
+            UpdateExpression: 'SET #role = :ownerRole, #updatedAt = :updatedAt',
+            ExpressionAttributeNames: {
+              '#role': 'role',
+              '#updatedAt': 'updatedAt'
+            },
+            ExpressionAttributeValues: marshall({
+              ':ownerRole': 'OWNER',
+              ':updatedAt': now
+            })
+          }
+        }
+      ]
+    }));
+  }
+
+  /**
+   * Create invitation record
+   */
+  async createInvitation(invitation: any): Promise<void> {
+    const item = {
+      PK: `INVITATION#${invitation.token}`,
+      SK: `INVITATION#${invitation.token}`,
+      ...invitation
+    };
+
+    await this.client.send(new PutItemCommand({
+      TableName: DEFAULT_DB_TABLE,
+      Item: marshall(item, { removeUndefinedValues: true }),
+      ConditionExpression: 'attribute_not_exists(PK)'
+    }));
+  }
+
+  /**
+   * Find invitation by token
+   */
+  async findInvitationByToken(token: string): Promise<any | null> {
+    const result = await this.client.send(new GetItemCommand({
+      TableName: DEFAULT_DB_TABLE,
+      Key: marshall({
+        PK: `INVITATION#${token}`,
+        SK: `INVITATION#${token}`
+      })
+    }));
+    
+    return result.Item ? unmarshall(result.Item) : null;
+  }
+
+  /**
+   * Update invitation status
+   */
+  async updateInvitationStatus(invitationId: string, status: string, acceptedAt?: string): Promise<void> {
+    const updateExpression = acceptedAt 
+      ? 'SET #status = :status, #acceptedAt = :acceptedAt, #updatedAt = :updatedAt'
+      : 'SET #status = :status, #updatedAt = :updatedAt';
+    
+    const expressionAttributeNames: any = {
+      '#status': 'status',
+      '#updatedAt': 'updatedAt'
+    };
+    
+    const expressionAttributeValues: any = {
+      ':status': status,
+      ':updatedAt': new Date().toISOString()
+    };
+
+    if (acceptedAt) {
+      expressionAttributeNames['#acceptedAt'] = 'acceptedAt';
+      expressionAttributeValues[':acceptedAt'] = acceptedAt;
+    }
+
+    await this.client.send(new UpdateItemCommand({
+      TableName: DEFAULT_DB_TABLE,
+      Key: marshall({
+        PK: `INVITATION#${invitationId}`,
+        SK: `INVITATION#${invitationId}`
+      }),
+      UpdateExpression: updateExpression,
+      ExpressionAttributeNames: expressionAttributeNames,
+      ExpressionAttributeValues: marshall(expressionAttributeValues)
+    }));
   }
 }
