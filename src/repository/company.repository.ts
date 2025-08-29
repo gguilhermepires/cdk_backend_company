@@ -616,4 +616,99 @@ export class CompanyRepository extends BaseTable<Company> {
       ExpressionAttributeValues: marshall(expressionAttributeValues)
     }));
   }
+
+  /**
+   * Create audit log entry
+   */
+  async createAuditLog(auditLog: any): Promise<void> {
+    const item = {
+      PK: `COMPANY#${auditLog.companyId}`,
+      SK: `AUDIT#${auditLog.timestamp}#${auditLog.id}`,
+      GSI1PK: `AUDIT#${auditLog.companyId}`,
+      GSI1SK: `${auditLog.timestamp}`,
+      ...auditLog
+    };
+
+    await this.client.send(new PutItemCommand({
+      TableName: DEFAULT_DB_TABLE,
+      Item: marshall(item, { removeUndefinedValues: true })
+    }));
+  }
+
+  /**
+   * Get audit logs for a company with filtering and pagination
+   */
+  async getAuditLogs(query: any): Promise<{
+    items: any[];
+    lastEvaluatedKey?: string;
+    count: number;
+  }> {
+    const { companyId, limit, startKey, action, resourceType, userId, fromDate, toDate } = query;
+
+    let keyConditionExpression = 'PK = :pk AND begins_with(SK, :sk)';
+    const expressionAttributeValues: any = {
+      ':pk': `COMPANY#${companyId}`,
+      ':sk': 'AUDIT#'
+    };
+
+    const filterExpressions: string[] = [];
+    
+    if (action) {
+      filterExpressions.push('#action = :action');
+      expressionAttributeValues[':action'] = action;
+    }
+
+    if (resourceType) {
+      filterExpressions.push('resourceType = :resourceType');
+      expressionAttributeValues[':resourceType'] = resourceType;
+    }
+
+    if (userId) {
+      filterExpressions.push('userId = :userId');
+      expressionAttributeValues[':userId'] = userId;
+    }
+
+    if (fromDate) {
+      filterExpressions.push('#timestamp >= :fromDate');
+      expressionAttributeValues[':fromDate'] = fromDate;
+    }
+
+    if (toDate) {
+      filterExpressions.push('#timestamp <= :toDate');
+      expressionAttributeValues[':toDate'] = toDate;
+    }
+
+    const queryParams: any = {
+      TableName: DEFAULT_DB_TABLE,
+      KeyConditionExpression: keyConditionExpression,
+      ExpressionAttributeValues: marshall(expressionAttributeValues),
+      ScanIndexForward: false, // Sort by timestamp descending (newest first)
+      Limit: limit
+    };
+
+    if (filterExpressions.length > 0) {
+      queryParams.FilterExpression = filterExpressions.join(' AND ');
+      queryParams.ExpressionAttributeNames = {
+        '#action': 'action',
+        '#timestamp': 'timestamp'
+      };
+    }
+
+    if (startKey) {
+      queryParams.ExclusiveStartKey = marshall(JSON.parse(Buffer.from(startKey, 'base64').toString()));
+    }
+
+    const result = await this.client.send(new QueryCommand(queryParams));
+    
+    const items = (result.Items || []).map(item => unmarshall(item));
+    const lastEvaluatedKey = result.LastEvaluatedKey 
+      ? Buffer.from(JSON.stringify(unmarshall(result.LastEvaluatedKey))).toString('base64')
+      : undefined;
+
+    return {
+      items,
+      lastEvaluatedKey,
+      count: items.length
+    };
+  }
 }

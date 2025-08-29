@@ -25,6 +25,10 @@ export class CompanyCrudLambdas extends Construct {
   public readonly inviteMemberLambda: LambdaFunction;
   public readonly acceptInvitationLambda: LambdaFunction;
   public readonly transferOwnershipLambda: LambdaFunction;
+  
+  // Enhanced RBAC Lambdas
+  public readonly bulkInviteMembersLambda: LambdaFunction;
+  public readonly getAuditLogsLambda: LambdaFunction;
 
   constructor(scope: Construct, id: string, props: CompanyCrudLambdasProps) {
     super(scope, id);
@@ -103,6 +107,17 @@ export class CompanyCrudLambdas extends Construct {
       ...commonConfig
     });
 
+    // Enhanced RBAC Lambdas
+    this.bulkInviteMembersLambda = CreateLambda(this, "BulkInviteMembersLambda", {
+      path: path.join(__dirname, "../functions/bulk-invite-members.ts"),
+      ...commonConfig
+    });
+
+    this.getAuditLogsLambda = CreateLambda(this, "GetAuditLogsLambda", {
+      path: path.join(__dirname, "../functions/get-audit-logs.ts"),
+      ...commonConfig
+    });
+
     // Collect all lambdas for policy assignment
     const allLambdas = [
       this.createCompanyLambda,
@@ -115,7 +130,9 @@ export class CompanyCrudLambdas extends Construct {
       this.manageMemberLambda,
       this.inviteMemberLambda,
       this.acceptInvitationLambda,
-      this.transferOwnershipLambda
+      this.transferOwnershipLambda,
+      this.bulkInviteMembersLambda,
+      this.getAuditLogsLambda
     ];
 
     // Propagate IAM policies to all functions

@@ -1,13 +1,16 @@
 import { DEFAULT_ROLE_PERMISSIONS, CompanyInvitation, InviteMemberDto } from '../models/rbac.schema';
 import { CompanyRepository } from '../repository/company.repository';
+import { CacheService } from './cache.service';
 import { v4 as uuidv4 } from 'uuid';
 import crypto from 'crypto';
 
 export class RBACService {
   private companyRepository: CompanyRepository;
+  private cacheService: CacheService;
 
   constructor() {
     this.companyRepository = new CompanyRepository();
+    this.cacheService = CacheService.getInstance();
   }
 
   /**
@@ -15,15 +18,8 @@ export class RBACService {
    */
   async hasPermission(userId: string, companyId: string, permission: string): Promise<boolean> {
     try {
-      const userCompanyRelations = await this.companyRepository.findByUserId(userId);
-      const relation = userCompanyRelations.find(r => r.companyId === companyId && r.status === 'ACTIVE');
-      
-      if (!relation) {
-        return false;
-      }
-
-      const rolePermissions = DEFAULT_ROLE_PERMISSIONS[relation.role] || [];
-      return rolePermissions.includes(permission);
+      // Use cache service for improved performance
+      return await this.cacheService.hasPermission(userId, companyId, permission);
     } catch (error) {
       console.error('Error checking permission:', error);
       return false;
@@ -35,14 +31,8 @@ export class RBACService {
    */
   async getUserPermissions(userId: string, companyId: string): Promise<string[]> {
     try {
-      const userCompanyRelations = await this.companyRepository.findByUserId(userId);
-      const relation = userCompanyRelations.find(r => r.companyId === companyId && r.status === 'ACTIVE');
-      
-      if (!relation) {
-        return [];
-      }
-
-      return DEFAULT_ROLE_PERMISSIONS[relation.role] || [];
+      // Use cache service for improved performance
+      return await this.cacheService.getUserPermissions(userId, companyId);
     } catch (error) {
       console.error('Error getting user permissions:', error);
       return [];
@@ -54,10 +44,8 @@ export class RBACService {
    */
   async getUserRole(userId: string, companyId: string): Promise<string | null> {
     try {
-      const userCompanyRelations = await this.companyRepository.findByUserId(userId);
-      const relation = userCompanyRelations.find(r => r.companyId === companyId && r.status === 'ACTIVE');
-      
-      return relation?.role || null;
+      // Use cache service for improved performance
+      return await this.cacheService.getUserRole(userId, companyId);
     } catch (error) {
       console.error('Error getting user role:', error);
       return null;
@@ -172,7 +160,8 @@ export class RBACService {
     status: string;
     joinedAt: string;
   }>> {
-    return await this.companyRepository.getCompanyMembers(companyId);
+    // Use cache service for improved performance
+    return await this.cacheService.getCompanyMembers(companyId);
   }
 
   /**
@@ -272,5 +261,30 @@ export class RBACService {
       console.error('Error transferring ownership:', error);
       return { success: false, error: 'Internal error transferring ownership' };
     }
+  }
+
+  /**
+   * Cache invalidation methods
+   */
+
+  /**
+   * Invalidate user permissions cache after role changes
+   */
+  invalidateUserPermissions(userId: string, companyId: string): void {
+    this.cacheService.invalidateUserPermissions(userId, companyId);
+  }
+
+  /**
+   * Invalidate company members cache after member changes
+   */
+  invalidateCompanyMembers(companyId: string): void {
+    this.cacheService.invalidateCompanyMembers(companyId);
+  }
+
+  /**
+   * Invalidate all cache entries for a company
+   */
+  invalidateCompanyCache(companyId: string): void {
+    this.cacheService.invalidateCompanyCache(companyId);
   }
 }

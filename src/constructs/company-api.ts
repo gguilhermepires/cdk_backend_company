@@ -140,5 +140,29 @@ export class CompanyApi extends Construct {
       new apigateway.LambdaIntegration(lambdas.acceptInvitationLambda),
       authenticatedOptions
     );
+
+    // Enhanced RBAC endpoints
+
+    // /companies/{companyId}/bulk-invite
+    const bulkInviteResource = companyIdResource.addResource("bulk-invite");
+    CorsPresets.fullCrud(bulkInviteResource);
+
+    // POST /companies/{companyId}/bulk-invite
+    bulkInviteResource.addMethod(
+      "POST",
+      new apigateway.LambdaIntegration(lambdas.bulkInviteMembersLambda),
+      authenticatedOptions
+    );
+
+    // /companies/{companyId}/audit-logs
+    const auditLogsResource = companyIdResource.addResource("audit-logs");
+    CorsPresets.fullCrud(auditLogsResource);
+
+    // GET /companies/{companyId}/audit-logs
+    auditLogsResource.addMethod(
+      "GET",
+      new apigateway.LambdaIntegration(lambdas.getAuditLogsLambda),
+      authenticatedOptions
+    );
   }
 }

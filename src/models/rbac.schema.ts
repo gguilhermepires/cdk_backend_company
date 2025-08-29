@@ -3,26 +3,27 @@ import { z } from 'zod';
 export const RolePermissionSchema = z.object({
   role: z.enum(['OWNER', 'ADMIN', 'MEMBER']),
   permissions: z.array(z.enum([
-    // Company Management
+    // Company Management (4 permissions)
     'COMPANY_READ',
     'COMPANY_UPDATE',
     'COMPANY_DELETE',
     'COMPANY_TRANSFER_OWNERSHIP',
     
-    // Member Management
+    // Member Management (4 permissions)
     'MEMBER_READ',
     'MEMBER_INVITE',
     'MEMBER_REMOVE',
     'MEMBER_UPDATE_ROLE',
     
-    // Role Management
-    'ROLE_ASSIGN_ADMIN',
-    'ROLE_ASSIGN_MEMBER',
-    'ROLE_REMOVE_ADMIN',
+    // Invitation Management (3 permissions)
+    'INVITATION_SEND',
+    'INVITATION_CANCEL', 
+    'INVITATION_VIEW',
     
-    // System Operations
-    'VIEW_AUDIT_LOGS',
-    'MANAGE_COMPANY_SETTINGS'
+    // Administrative (3 permissions)
+    'AUDIT_READ',
+    'SETTINGS_UPDATE',
+    'BULK_OPERATIONS'
   ]))
 });
 
@@ -31,33 +32,57 @@ export type RolePermission = z.infer<typeof RolePermissionSchema>;
 // Default role permissions
 export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
   OWNER: [
+    // Company Management (4)
     'COMPANY_READ',
     'COMPANY_UPDATE', 
     'COMPANY_DELETE',
     'COMPANY_TRANSFER_OWNERSHIP',
+    
+    // Member Management (4)
     'MEMBER_READ',
     'MEMBER_INVITE',
     'MEMBER_REMOVE',
     'MEMBER_UPDATE_ROLE',
-    'ROLE_ASSIGN_ADMIN',
-    'ROLE_ASSIGN_MEMBER',
-    'ROLE_REMOVE_ADMIN',
-    'VIEW_AUDIT_LOGS',
-    'MANAGE_COMPANY_SETTINGS'
+    
+    // Invitation Management (3)
+    'INVITATION_SEND',
+    'INVITATION_CANCEL',
+    'INVITATION_VIEW',
+    
+    // Administrative (3)
+    'AUDIT_READ',
+    'SETTINGS_UPDATE',
+    'BULK_OPERATIONS'
   ],
   ADMIN: [
+    // Company Management (2)
     'COMPANY_READ',
     'COMPANY_UPDATE',
+    
+    // Member Management (4)
     'MEMBER_READ',
     'MEMBER_INVITE',
     'MEMBER_REMOVE',
     'MEMBER_UPDATE_ROLE',
-    'ROLE_ASSIGN_MEMBER',
-    'MANAGE_COMPANY_SETTINGS'
+    
+    // Invitation Management (3)
+    'INVITATION_SEND',
+    'INVITATION_CANCEL',
+    'INVITATION_VIEW',
+    
+    // Administrative (2)
+    'SETTINGS_UPDATE',
+    'BULK_OPERATIONS'
   ],
   MEMBER: [
+    // Company Management (1)
     'COMPANY_READ',
-    'MEMBER_READ'
+    
+    // Member Management (1)
+    'MEMBER_READ',
+    
+    // Invitation Management (1)
+    'INVITATION_VIEW'
   ]
 };
 
@@ -95,3 +120,15 @@ export const InviteMemberDto = z.object({
 });
 
 export type InviteMemberDto = z.infer<typeof InviteMemberDto>;
+
+export const BulkInviteMemberDto = z.object({
+  companyId: z.string().uuid(),
+  invitations: z.array(z.object({
+    email: z.string().email(),
+    role: z.enum(['ADMIN', 'MEMBER']).default('MEMBER'),
+    message: z.string().optional()
+  })).min(1).max(50), // Limit bulk invitations
+  defaultMessage: z.string().optional()
+});
+
+export type BulkInviteMemberDto = z.infer<typeof BulkInviteMemberDto>;
